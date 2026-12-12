@@ -1,0 +1,39 @@
+# AWS credentials and local configuration
+.aws/
+.aws-sam/
+cdk.out/
+credentials
+credentials.*
+config
+!docs/config/
+
+# Secrets and private keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local editor and OS files
+.vscode/
+.idea/
+*.code-workspace
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs, caches, and temporary files
+*.log
+logs/
+.cache/
+.tmp/
+tmp/
+
+# Build outputs and dependencies
+build/
+dist/
+node_modules/
+coverage/
+*.tgz

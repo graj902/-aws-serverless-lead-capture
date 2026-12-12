@@ -8,13 +8,19 @@ A learning/demo project that combines a static ebook landing page with a serverl
 
 Do not publish AWS credentials, private keys, real lead submissions, or personal customer data. The repository contains source code and configuration references only. Replace any real SES sender or recipient addresses with `YOURVERIFIEDSES_EMAIL@example.com` before sharing examples.
 
+## Implementation documentation
+
+- [Architecture diagram and request flows](docs/architecture.md)
+- [Sanitized Lambda implementation](lambda/index.mjs)
+- [Lambda runtime, environment variables, IAM, and testing guide](lambda/README.md)
+
 ## Architecture summary
 
 - A browser loads the static website through Amazon CloudFront.
 - CloudFront serves website assets from an Amazon S3 bucket.
-- Route 53 provides DNS for the site domain; domain registration remains at Hostinger.
-- An AWS Certificate Manager (ACM) certificate in `us-east-1` secures the CloudFront distribution. ACM certificates for CloudFront must be in the us-east-1 region.
-- The browser submits `name` and `email` JSON to an API Gateway Regional REST API in `ap-southeast-2`.
+- Route 53 provides DNS for the apex A-alias and `www` CNAME; domain registration remains with Hostinger.
+- An AWS Certificate Manager (ACM) certificate in `us-east-1` secures the CloudFront distribution.
+- The browser submits `name` and `email` JSON directly to a Regional API Gateway REST API in `ap-southeast-2`.
 - The API Gateway `dev` stage exposes `POST /contact`.
 - API Gateway invokes the Lambda function `epicreads_contactus` in `ap-southeast-2`.
 - Lambda persists the lead in DynamoDB and sends a notification through SES.
@@ -33,8 +39,8 @@ See [docs/architecture.md](docs/architecture.md) for the Mermaid diagram and req
    https://tnhwx2zt28.execute-api.ap-southeast-2.amazonaws.com/dev/contact
    ```
 
-5. API Gateway validates/routes the request to `epicreads_contactus`.
-6. Lambda writes a lead record to the `contactmessages` DynamoDB table and sends an SES notification.
+5. API Gateway routes the request to `epicreads_contactus`.
+6. Lambda writes a lead record to the `contact_messages` DynamoDB table and sends an SES notification.
 7. A successful response is acknowledged in the browser with:
 
    ```text
@@ -55,13 +61,13 @@ See [docs/architecture.md](docs/architecture.md) for the Mermaid diagram and req
 | Component | Configuration |
 | --- | --- |
 | Static website | S3 + CloudFront |
-| DNS | Amazon Route 53; domain registration remains with Hostinger |
+| DNS | Amazon Route 53 apex A-alias and `www` CNAME; domain registration remains with Hostinger |
 | CloudFront TLS certificate | AWS Certificate Manager (ACM), `us-east-1` |
-| API | API Gateway Regional REST API, `ap-southeast-2` |
+| API | Regional REST API Gateway, `ap-southeast-2` |
 | API stage and route | `dev`, `POST /contact` |
 | Compute | Lambda `epicreads_contactus`, `ap-southeast-2` |
 | Email | Amazon SES notification sending |
-| Database | DynamoDB table `contactmessages` |
+| Database | DynamoDB table `contact_messages` |
 | DynamoDB partition key | `id`, String (`S`) |
 | DynamoDB billing | `PAY_PER_REQUEST` / on-demand |
 | Logging | Amazon CloudWatch Logs |
@@ -71,11 +77,11 @@ See [docs/architecture.md](docs/architecture.md) for the Mermaid diagram and req
 
 Use the following test categories only where they can be re-created safely:
 
-- **Website delivery:** loaded the static page through the public CloudFront/Route 53 name and confirmed page assets were returned.
+- **Website delivery:** loaded the static page through the public CloudFront/Route 53 names and confirmed page assets were returned.
 - **Success submission:** entered test values that are not real customer data and submitted the form; confirmed a success alert, form reset, and endpoint success response.
 - **Failure handling:** verified the browser displays `Submission failed. Please try again.` and preserves field values when the request fails.
 - **Repeated submission:** confirmed the submit button is disabled while the request is in progress.
-- **Data persistence:** confirmed Lambda wrote a record to `contactmessages` in DynamoDB.
+- **Data persistence:** confirmed Lambda wrote a record to `contact_messages` in DynamoDB.
 - **Notification:** confirmed SES sent the notification to the configured verified recipient during setup.
 - **Logging:** reviewed Lambda execution logs in CloudWatch after test requests.
 
@@ -113,12 +119,13 @@ No deployment command or AWS resource change is included in this repository.
 
 - API Gateway `dev` stage routes `POST /contact` to `epicreads_contactus`.
 - Lambda uses its execution role to access DynamoDB, SES, and CloudWatch Logs.
-- The handler should validate required fields and handle AWS service errors before returning a response.
+- The handler validates required fields and returns API Gateway proxy responses with CORS headers.
+- The implementation and environment/IAM details are documented in [lambda/README.md](lambda/README.md).
 - Review CloudWatch Logs for Lambda failures; do not log names, email addresses, request bodies, credentials, or lead data.
 
 ### Data operations
 
-- DynamoDB table: `contactmessages`
+- DynamoDB table: `contact_messages`
 - Partition key: `id` (`String`)
 - Billing: `PAY_PER_REQUEST`
 - Before deleting test records or tables, verify the AWS account, region, and resource ownership. This repository provides no destructive scripts.
@@ -165,6 +172,8 @@ fonts/
 images/
 js/
 docs/architecture.md
+lambda/index.mjs
+lambda/README.md
 README.md
 .gitignore
 ```
